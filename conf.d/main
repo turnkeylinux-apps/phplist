@@ -8,7 +8,8 @@ VERSION=3.7.0
 ADMIN_NAME=admin
 ADMIN_PASS=turnkey
 ADMIN_MAIL=admin@example.com
-DOMAIN=www.example.com
+# Temporary build-time value, replaced during first boot.
+DOMAIN=localhost
 
 SRC=/usr/local/src
 WEBROOT=/var/www/phplist
@@ -103,6 +104,10 @@ sed -i "s|^define('PHPMAILERHOST'.*|define('PHPMAILERHOST', 'localhost');|" $CON
 sed -i "s|^define('PLUGIN_ROOTDIR.*|define('PLUGIN_ROOTDIR', '$PHPLIST_PLUGINS');|" $CONFIG
 sed -i "s|^define('EMAILTEXTCREDITS.*|define('EMAILTEXTCREDITS', 1);|" $CONFIG
 sed -i "s|^define('PAGETEXTCREDITS.*|define('PAGETEXTCREDITS', 1);|" $CONFIG
+
+# The stock public header constructs its website link with HTTP.
+sed -i 's|href="http://\[WEBSITE\]"|href="https://[WEBSITE]"|' \
+    "$WEBROOT/admin/ui/phplist-ui-bootlist/frontendheader.php"
 sed -i "s|^define('TEST'.*|define ('TEST', 0);|" $CONFIG
 
 # curl based install
@@ -116,7 +121,9 @@ rm -f /tmp/phplist-install-cookie
 $MYSQL_BATCH --execute "INSERT INTO phplist.config (item, value, editable, type) VALUES ('kcfinder_path', 'plugins/CKEditorPlugin/kcfinder','1',NULL)"
 
 # set default password for good measure
-/usr/lib/inithooks/bin/phplist.py --email=$ADMIN_MAIL --pass=$ADMIN_PASS --domain=$DOMAIN
+BUILD_CACHE=$(mktemp -d)
+INITHOOKS_CACHE="$BUILD_CACHE" /usr/lib/inithooks/bin/phplist.py --email="$ADMIN_MAIL" --pass="$ADMIN_PASS" --domain="$DOMAIN"
+rm -rf "$BUILD_CACHE"
 
 # update email text and html signature
 OLD_TEXT="powered by phpList, www.phplist.com"

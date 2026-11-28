@@ -1,9 +1,30 @@
 #!/bin/bash -e
+# reconfigure: yes
+# reconfigure-title: phpList
+# reconfigure-description: Change the administrator password, email and site address.
 # set phplist admin password, email and domain
 
 . /etc/default/inithooks
 
 [ -e $INITHOOKS_CONF ] && . $INITHOOKS_CONF
+
+# Reconfiguration must use the current phpList email rather than a preseed.
+[[ -n "${_TURNKEY_RECONFIGURE:-}" ]] && APP_EMAIL=''
+
+# DEFAULT is not a usable public address. Keep phpList behind the fence until
+# first login requests one; this also handles QEMU's generated preseed.
+if [[ -z "$_TURNKEY_INIT" && "${AUTO_RUN^^}" == TRUE && "$APP_DOMAIN" == DEFAULT ]]; then
+    profile=/root/.profile.d/turnkey-init-fence
+    [[ "${SUDOADMIN,,}" == true ]] && profile=/home/admin/.profile.d/turnkey-init-fence
+    if [[ -x "$profile" && -x "$INITHOOKS_PATH/firstboot.d/97turnkey-init-fence-disable" ]] &&
+       systemctl is-active --quiet turnkey-init-fence &&
+       systemctl is-enabled --quiet turnkey-init-fence; then
+        echo "phpList address will be requested at first login."
+        exit 0
+    fi
+    echo "Cannot defer phpList setup: first-login initialization fence is unavailable." >&2
+    exit 1
+fi
 $INITHOOKS_PATH/bin/phplist.py --pass="$APP_PASS" --email="$APP_EMAIL" --domain="$APP_DOMAIN"
 
 # MySQL() stops the database after applying the firstboot values. Restore the
